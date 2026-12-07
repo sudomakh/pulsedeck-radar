@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PULSEDECK — Token Launch Radar</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div>
+      <h1>PULSEDECK</h1>
+      <p>TOKEN LAUNCH RADAR — pre-token protocols ranked by implied launch value</p>
+    </div>
+  </div>
+  <div class="snapshot-tag" id="snapshot-tag"></div>
+</header>
+
+<section class="stats" id="stats" aria-label="Radar statistics"></section>
+
+<section class="model-strip" aria-label="The value model">
+  <span class="model-label">MODEL</span>
+  <code>IMPLIED&nbsp;=&nbsp;TVL&nbsp;&times;&nbsp;PEER&nbsp;MULTIPLE&nbsp;&times;&nbsp;MOMENTUM&nbsp;&times;&nbsp;MATURITY&nbsp;&times;&nbsp;ORIGINALITY</code>
+  <span class="model-note">Every factor is derived from the snapshot itself — no hardcoded names. Products of tokens that already trade are discounted to 8% and flagged, never hidden.</span>
+</section>
+
+<section class="controls" aria-label="Board controls">
+  <input id="q" type="search" placeholder="Search protocol or slug…" autocomplete="off">
+  <select id="f-category" aria-label="Filter by category"></select>
+  <select id="f-chain" aria-label="Filter by chain"></select>
+  <div class="chips" id="chips" role="group" aria-label="Filter by tier"></div>
+  <label class="sort-label">SORT
+    <select id="f-sort" aria-label="Sort the board">
+      <option value="rank">Implied value</option>
+      <option value="conviction">Conviction</option>
+      <option value="tvl">TVL</option>
+      <option value="change">7d momentum</option>
+      <option value="age">Tokenless age</option>
+    </select>
+  </label>
+  <span class="count" id="count"></span>
+</section>
+
+<main>
+  <table class="board" aria-label="Launch radar board">
+    <thead>
+      <tr>
+        <th class="num">#</th><th>PROTOCOL</th><th>CATEGORY</th><th>CHAINS</th>
+        <th class="num">TVL</th><th class="num">7D %</th><th class="num">AGE</th>
+        <th class="num">PEER &times;</th><th class="num">IMPLIED VALUE</th>
+        <th>CONVICTION</th><th>VERDICT</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No protocol matches that filter. Loosen it — the radar tracks every pre-token protocol in the snapshot.</p>
+</main>
+
+<footer class="method">
+  <div>
+    <h2>THE MODEL</h2>
+    <p>Peer multiple is the median market-cap/TVL of the tokenized protocols in the same category — the live set the snapshot itself provides. Momentum reads the 7-day TVL change (clamped &plusmn;30%). Maturity grows with the years a protocol has run with no token recorded. Originality discounts versioned, wrapped, staked, exchange-custody and bridge products of tokens that already trade.</p>
+  </div>
+  <div>
+    <h2>THE BOARD</h2>
+    <p>Every protocol that records no token is on the board — the 40-protocol watchlist is the floor, not the ceiling, and all 40 are covered. Protocols whose token already trades are set aside as the peer set: they price the board, they are never ranked on it.</p>
+  </div>
+  <div>
+    <h2>READ IT HONESTLY</h2>
+    <p>&ldquo;Records no token&rdquo; is DefiLlama's record, not proof a token does not exist. An implied value is this radar's own claim about what a launch would be worth if the record stayed as it is — not a prediction that a token will be issued. Data: DefiLlama protocol snapshot, frozen at the date above.</p>
+  </div>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="detail" id="detail" hidden aria-label="Protocol detail"></aside>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

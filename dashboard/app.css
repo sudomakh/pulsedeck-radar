@@ -1,0 +1,123 @@
+/* PULSEDECK — dark terminal theme. One palette, held everywhere:
+   ink #06090b, panel #0b1114, hairline #1d2b30, text #d9e8e2, dim #7e968d,
+   pulse green #2ee6a8, amber #ffb224, alert #ff6259, ice #43c6d8. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: #06090b;
+  color: #d9e8e2;
+  font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  padding: 18px 22px 26px;
+}
+code, .mono, td.num, .stat b, .count { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; }
+
+/* — top bar — */
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.brand { display: flex; gap: 14px; align-items: center; }
+.mark { display: flex; gap: 3px; align-items: flex-end; height: 34px; padding: 5px 6px; border: 1px solid #1d2b30; background: #0b1114; }
+.mark span { width: 6px; background: #2ee6a8; display: block; }
+.mark span:nth-child(1) { height: 9px; opacity: .55; }
+.mark span:nth-child(2) { height: 17px; opacity: .8; }
+.mark span:nth-child(3) { height: 25px; }
+.brand h1 { margin: 0; font-size: 27px; letter-spacing: 5px; font-weight: 800; color: #f2fbf7; }
+.brand h1::after { content: ""; }
+.brand p { margin: 1px 0 0; font-size: 10.5px; letter-spacing: 1.6px; color: #7e968d; }
+.snapshot-tag { text-align: right; font-size: 11.5px; color: #7e968d; line-height: 1.6; }
+.snapshot-tag b { color: #ffb224; font-weight: 600; }
+
+/* — stats strip — */
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0 10px; }
+.stat { background: #0b1114; border: 1px solid #1d2b30; border-top: 3px solid #2ee6a8; padding: 10px 13px 9px; }
+.stat.amber { border-top-color: #ffb224; }
+.stat.ice { border-top-color: #43c6d8; }
+.stat small { display: block; font-size: 10px; letter-spacing: 1.8px; color: #7e968d; }
+.stat b { display: block; font-size: 24px; font-weight: 700; color: #f2fbf7; margin-top: 2px; }
+.stat em { font-style: normal; font-size: 11px; color: #7e968d; }
+
+/* — model strip — */
+.model-strip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #0a0f0c; border: 1px dashed #27503f; padding: 8px 13px; }
+.model-label { background: #2ee6a8; color: #04150d; font-weight: 800; font-size: 11px; letter-spacing: 2px; padding: 3px 8px; }
+.model-strip code { color: #2ee6a8; font-size: 13.5px; letter-spacing: .4px; }
+.model-note { color: #93aa9f; font-size: 12px; flex: 1; min-width: 280px; }
+
+/* — controls — */
+.controls { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin: 14px 0 10px; }
+.controls input[type="search"], .controls select {
+  background: #0b1114; color: #d9e8e2; border: 1px solid #1d2b30; padding: 8px 10px; font-size: 13px; border-radius: 3px;
+}
+.controls input[type="search"] { width: 230px; }
+.controls input:focus, .controls select:focus { outline: 1px solid #2ee6a8; }
+.chips { display: flex; gap: 6px; }
+.chip { background: #0b1114; border: 1px solid #1d2b30; color: #93aa9f; font-size: 11px; letter-spacing: 1.2px; padding: 7px 11px; cursor: pointer; border-radius: 3px; }
+.chip:hover { color: #d9e8e2; }
+.chip.on { background: #123528; border-color: #2ee6a8; color: #2ee6a8; font-weight: 700; }
+.sort-label { font-size: 10.5px; letter-spacing: 1.6px; color: #7e968d; display: flex; align-items: center; gap: 7px; }
+.count { margin-left: auto; color: #ffb224; font-size: 12.5px; }
+
+/* — board table — */
+.board { width: 100%; border-collapse: collapse; background: #0b1114; border: 1px solid #1d2b30; }
+.board th { text-align: left; font-size: 10.5px; letter-spacing: 1.6px; color: #7e968d; font-weight: 600; padding: 9px 10px; border-bottom: 2px solid #27503f; white-space: nowrap; }
+.board td { padding: 7px 10px; border-bottom: 1px solid #131e22; vertical-align: middle; }
+.board tbody tr { cursor: pointer; }
+.board tbody tr:hover { background: #0f1a15; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rank { color: #7e968d; font-size: 12.5px; }
+.proto b { color: #f2fbf7; font-size: 14.5px; font-weight: 650; }
+.proto small { display: block; color: #61766e; font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.wl { color: #ffb224; font-size: 11px; letter-spacing: 1px; margin-left: 6px; }
+.cat { color: #a9c4ba; font-size: 12.5px; white-space: nowrap; }
+.chains { color: #61766e; font-size: 11.5px; }
+.tvl { color: #d9e8e2; }
+.up { color: #2ee6a8; } .down { color: #ff6259; } .flat { color: #61766e; }
+.implied { color: #2ee6a8; font-weight: 700; font-size: 15px; }
+.conv { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+.conv .bar { flex: 1; height: 6px; background: #16211c; position: relative; }
+.conv .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1d7a55, #2ee6a8); display: block; }
+.conv b { font-size: 12.5px; color: #d9e8e2; min-width: 24px; text-align: right; }
+.verdict { font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; padding: 4px 8px; white-space: nowrap; border: 1px solid; }
+.v-prime { color: #04150d; background: #2ee6a8; border-color: #2ee6a8; }
+.v-strong { color: #2ee6a8; border-color: #2ee6a8; }
+.v-watch { color: #ffb224; border-color: #ffb224; }
+.v-long { color: #7e968d; border-color: #33463f; }
+.v-not { color: #ff6259; border-color: #ff6259; }
+.empty { color: #7e968d; padding: 22px 4px; }
+
+/* — methodology footer — */
+.method { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.method div { background: #0b1114; border: 1px solid #1d2b30; padding: 11px 14px; }
+.method h2 { margin: 0 0 5px; font-size: 11px; letter-spacing: 2.2px; color: #2ee6a8; }
+.method p { margin: 0; font-size: 12.5px; color: #93aa9f; }
+
+/* — detail view — */
+.scrim { position: fixed; inset: 0; background: rgba(2, 6, 5, .72); }
+.detail {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 560px; max-width: 94vw; overflow-y: auto;
+  background: #0a1013; border-left: 2px solid #2ee6a8; padding: 16px 22px 22px; z-index: 5;
+}
+.detail .close { float: right; background: none; border: 1px solid #33463f; color: #d9e8e2; font-size: 13px; padding: 5px 11px; cursor: pointer; }
+.detail .close:hover { border-color: #2ee6a8; color: #2ee6a8; }
+.detail h2 { margin: 0 60px 2px 0; font-size: 25px; color: #f2fbf7; line-height: 1.15; }
+.detail .slug { color: #61766e; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.detail .dhead { display: flex; align-items: center; gap: 10px; margin: 10px 0 14px; }
+.detail .big-implied { font-size: 27px; font-weight: 800; color: #2ee6a8; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.detail .big-implied small { display: block; font-size: 10px; letter-spacing: 1.8px; color: #7e968d; font-weight: 400; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.metric { background: #0e1518; border: 1px solid #1d2b30; padding: 6px 10px; }
+.metric small { display: block; font-size: 9.5px; letter-spacing: 1.5px; color: #7e968d; }
+.metric b { font-size: 15.5px; color: #f2fbf7; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 650; }
+.detail h3 { font-size: 11px; letter-spacing: 2.2px; color: #ffb224; margin: 13px 0 7px; }
+.factor { display: grid; grid-template-columns: 118px 1fr 62px; align-items: center; gap: 10px; margin: 4px 0; font-size: 12.5px; }
+.factor .fname { color: #a9c4ba; letter-spacing: .6px; }
+.factor .fbar { height: 8px; background: #16211c; position: relative; }
+.factor .fbar i { position: absolute; inset: 0 auto 0 0; background: #43c6d8; display: block; }
+.factor .fbar i.green { background: #2ee6a8; } .factor .fbar i.amber { background: #ffb224; } .factor .fbar i.red { background: #ff6259; }
+.factor b { text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; color: #f2fbf7; }
+.why { background: #0e1518; border-left: 3px solid #2ee6a8; padding: 10px 13px; font-size: 13.5px; color: #c4d8d0; }
+.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; }
+.steps li { counter-increment: step; position: relative; padding: 10px 12px 10px 46px; background: #0e1518; border: 1px solid #1d2b30; margin-bottom: 7px; font-size: 13px; color: #c4d8d0; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 12px; top: 9px; width: 22px; height: 22px;
+  background: #123528; color: #2ee6a8; font-weight: 800; font-size: 12.5px; text-align: center; line-height: 22px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.note { font-size: 12px; color: #7e968d; margin-top: 12px; }
