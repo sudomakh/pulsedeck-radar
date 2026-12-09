@@ -1,9 +1,10 @@
 // PULSEDECK — a token launch radar (token-radar-01 entry, Node 22, standard library only).
 //
-// Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores every
-// pre-token protocol with the model in lib/model.ts, writes the ranked board to
-// /output/board.json, writes the dashboard's data to /output/data.js, copies dashboard/ and
-// screenshots/ into /output, and writes /output/dossier.json with the vendored make.fun library.
+// Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), accounts for
+// every protocol in it, ranks the pure pre-token candidates with the fitted model in
+// lib/model.ts, writes the ranked board to /output/board.json, writes the dashboard's data
+// to /output/data.js, copies dashboard/ and screenshots/ into /output, and writes
+// /output/dossier.json with the vendored make.fun library.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot.json
@@ -78,6 +79,7 @@ for (const name of shots) {
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
-  `pulsedeck: ${snapshot.protocols.length} protocols scanned, ${snapshot.watchlist.length} on the watchlist, ${board.length} pre-token rows ranked (${radar.stats.live_set_aside} live set aside as the peer set)\n` +
+  `pulsedeck: ${radar.stats.accounted} of ${snapshot.protocols.length} protocols accounted, ${board.length} pure pre-token candidates ranked, ${radar.stats.not_launch} not-a-launch, ${radar.stats.token_recorded} token-recorded (${radar.stats.priced_peers} priced peers fit the curve)\n` +
+    `pulsedeck: odds model held-out x2 — AUC ${radar.model.odds.auc}, Brier ${radar.model.odds.brier} (base-rate Brier ${radar.model.odds.base_brier}); size curve held-out log-RMSE ${radar.model.size_curve.mean_log_rmse}\n` +
     `pulsedeck: wrote board.json, data.js, dashboard/, screenshots/ (${shots.length} images) and dossier.json under ${out}\n`,
 );

@@ -1,6 +1,6 @@
-// PULSEDECK dashboard. Reads window.PULSEDECK (written beside dashboard/ by main.ts from the same
-// board the gate scores) and renders the board, the filters and a detail view per protocol.
-// No network, no framework: every byte it shows is in data.js.
+// PULSEDECK dashboard v2. Reads window.PULSEDECK (written beside dashboard/ by main.ts from
+// the same board the gate scores) and renders the board, the filters and a detail view per
+// protocol. No network, no framework: every byte it shows is in data.js.
 (function () {
   'use strict';
   var D = window.PULSEDECK;
@@ -8,18 +8,25 @@
   var rows = D.rows;
   var bySlug = {};
   rows.forEach(function (r) { bySlug[r.slug] = r; });
-  var peersOf = {};
-  D.categories.forEach(function (c) { peersOf[c.category] = c; });
+  var M = D.model;
+  var S = D.stats;
 
   var state = { q: '', category: '', chain: '', tier: 'all', sort: 'rank' };
 
   function $(id) { return document.getElementById(id); }
   function money(v) {
-    if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
-    if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
-    if (v >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'K';
-    return '$' + v;
+    var sign = v < 0 ? '-' : '';
+    var a = Math.abs(v);
+    if (a >= 1e9) return sign + '$' + (a / 1e9).toFixed(2) + 'B';
+    if (a >= 1e6) return sign + '$' + (a / 1e6).toFixed(1) + 'M';
+    if (a >= 1e3) return sign + '$' + (a / 1e3).toFixed(0) + 'K';
+    return sign + '$' + a.toFixed(0);
   }
+  function money2(v) {
+    if (Math.abs(v) >= 1000) return money(v);
+    return (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
+  }
+  function pct(v, digits) { return (v * 100).toFixed(digits) + '%'; }
   function ageDays(listed) {
     if (!listed) return null;
     return Math.round((Date.parse(D.as_of + 'T00:00:00Z') - Date.parse(listed + 'T00:00:00Z')) / 86400000);
@@ -36,21 +43,42 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  var VCLASS = { 'PRIME TARGET': 'v-prime', 'STRONG': 'v-strong', 'WATCH': 'v-watch', 'LONG SHOT': 'v-long', 'NOT A LAUNCH': 'v-not' };
+  var VCLASS = { 'POSITIVE EDGE': 'v-prime', 'SELECTIVE': 'v-strong', 'WATCH — THIN EDGE': 'v-watch', 'SKIP — NEGATIVE EV': 'v-not' };
 
   // — header + stats —
   $('snapshot-tag').innerHTML =
     'SNAPSHOT <b>' + esc(D.as_of) + '</b> · DefiLlama protocols, frozen<br>floor $50.0M · ' +
-    esc(String(D.stats.scanned)) + ' protocols scanned';
-  var s = D.stats;
+    esc(String(S.scanned)) + ' protocols, every one accounted';
   $('stats').innerHTML =
-    stat('', 'PRE-TOKEN TRACKED', s.pretoken, 'protocols record no token') +
-    stat('', 'WATCHLIST COVERED', s.watchlist_covered + ' / ' + s.watchlist, 'the floor, fully covered') +
-    stat('amber', 'AGGREGATE IMPLIED', money(s.aggregate_implied_usd), 'the board\u2019s total claim') +
-    stat('ice', 'MEDIAN PEER MULTIPLE', s.median_multiple.toFixed(3) + '\u00d7', 'live set, mcap / TVL') +
-    stat('amber', 'LIVE SET ASIDE', s.live_set_aside, 'tokenized \u2014 they price the board');
+    stat('', 'ACCOUNTED', S.accounted + ' / ' + S.scanned, 'every protocol has a disposition') +
+    stat('', 'RANKED CANDIDATES', S.ranked, 'pure pre-token, derivative-screened') +
+    stat('amber', 'WATCHLIST COVERED', S.watchlist_covered + ' / ' + S.watchlist, 'the floor, fully covered') +
+    stat('ice', 'AGGREGATE IMPLIED', money(S.aggregate_implied_usd), 'the ranked board\u2019s total claim') +
+    stat('amber', 'PRICED PEERS', S.priced_peers, 'tokenized — they fit the curve');
   function stat(cls, label, value, sub) {
     return '<div class="stat ' + cls + '"><small>' + label + '</small><b>' + value + '</b><em>' + sub + '</em></div>';
+  }
+
+  // — integrity strip: the fitted model's evidence, on the cover —
+  var v0 = M.odds.validation[0];
+  var v1 = M.odds.validation[1];
+  $('integrity').innerHTML =
+    '<span class="model-label">INTEGRITY</span>' +
+    cell('SIZE CURVE — HUBER FIT',
+      esc(M.formula),
+      'held-out log-RMSE ' + M.size_curve.mean_log_rmse.toFixed(3) + ' over 2 splits') +
+    cell('LAUNCH ODDS — LOGISTIC',
+      'AUC ' + M.odds.auc.toFixed(3) + ' · BRIER ' + M.odds.brier.toFixed(3),
+      'held-out \u00d72: ' + v0.auc.toFixed(3) + '/' + v0.brier.toFixed(3) + ' and ' + v1.auc.toFixed(3) + '/' + v1.brier.toFixed(3) +
+      ' · base-rate Brier ' + M.odds.base_brier.toFixed(3)) +
+    cell('FULL ACCOUNTING',
+      S.accounted + ' ACCOUNTED / ' + S.ranked + ' RANKED',
+      S.not_launch + ' not-a-launch · ' + S.token_recorded + ' token-recorded') +
+    cell('FARM MATH',
+      'EV = ODDS \u00d7 IMPLIED \u00d7 5% POOL \u00d7 PRO-RATA SHARE',
+      'less gas and opportunity cost \u2192 net $/hour verdict per protocol');
+  function cell(label, main, sub) {
+    return '<div class="icell"><small>' + label + '</small><b>' + main + '</b><em>' + sub + '</em></div>';
   }
 
   // — filter controls —
@@ -68,8 +96,8 @@
     return '<option>' + esc(c) + '</option>';
   }).join('');
   var TIERS = [
-    ['all', 'ALL'], ['prime', 'PRIME + STRONG'], ['watchlist', 'WATCHLIST 40'],
-    ['early', 'EARLY FINDS'], ['products', 'NOT A LAUNCH'],
+    ['all', 'ALL'], ['positive', 'POSITIVE EV'], ['watchlist', 'WATCHLIST 40'],
+    ['early', 'EARLY FINDS'], ['skip', 'NEGATIVE EV'],
   ];
   $('chips').innerHTML = TIERS.map(function (t) {
     return '<button class="chip' + (state.tier === t[0] ? ' on' : '') + '" data-tier="' + t[0] + '">' + t[1] + '</button>';
@@ -90,10 +118,10 @@
 
   function tierOk(r) {
     if (state.tier === 'all') return true;
-    if (state.tier === 'prime') return r.verdict === 'PRIME TARGET' || r.verdict === 'STRONG';
+    if (state.tier === 'positive') return r.verdict === 'POSITIVE EDGE' || r.verdict === 'SELECTIVE' || r.verdict === 'WATCH — THIN EDGE';
     if (state.tier === 'watchlist') return r.watchlist;
-    if (state.tier === 'early') return !r.watchlist && r.verdict !== 'NOT A LAUNCH';
-    if (state.tier === 'products') return r.verdict === 'NOT A LAUNCH';
+    if (state.tier === 'early') return !r.watchlist;
+    if (state.tier === 'skip') return r.verdict === 'SKIP — NEGATIVE EV';
     return true;
   }
   function filtered() {
@@ -107,7 +135,8 @@
     var key = state.sort;
     out.sort(function (a, b) {
       if (key === 'rank') return a.rank - b.rank;
-      if (key === 'conviction') return b.conviction - a.conviction || a.rank - b.rank;
+      if (key === 'odds') return b.launch_odds - a.launch_odds || a.rank - b.rank;
+      if (key === 'nethour') return b.farm.net_per_hour_usd - a.farm.net_per_hour_usd || a.rank - b.rank;
       if (key === 'tvl') return b.tvl_usd - a.tvl_usd;
       if (key === 'change') return (b.change_7d === null ? -1e9 : b.change_7d) - (a.change_7d === null ? -1e9 : a.change_7d);
       if (key === 'age') return (ageDays(b.listed_at) || -1) - (ageDays(a.listed_at) || -1);
@@ -125,6 +154,7 @@
         : '<span class="' + (r.change_7d > 0 ? 'up' : r.change_7d < 0 ? 'down' : 'flat') + '">' +
           (r.change_7d > 0 ? '+' : '') + r.change_7d.toFixed(1) + '</span>';
       var chainText = r.chains.slice(0, 3).join(', ') + (r.chains.length > 3 ? ' +' + (r.chains.length - 3) : '');
+      var nph = r.farm.net_per_hour_usd;
       return '<tr data-slug="' + esc(r.slug) + '">' +
         '<td class="num rank">' + r.rank + '</td>' +
         '<td class="proto"><b>' + esc(r.name) + '</b>' + (r.watchlist ? '<span class="wl">★ WL</span>' : '') +
@@ -133,10 +163,9 @@
         '<td class="chains">' + esc(chainText) + '</td>' +
         '<td class="num tvl">' + money(r.tvl_usd) + '</td>' +
         '<td class="num">' + chg + '</td>' +
-        '<td class="num">' + ageText(r.listed_at) + '</td>' +
-        '<td class="num">' + r.peer_multiple.toFixed(3) + '\u00d7</td>' +
+        '<td class="num odds">' + pct(r.launch_odds, 1) + '</td>' +
         '<td class="num implied">' + money(r.implied_value_usd) + '</td>' +
-        '<td><span class="conv"><span class="bar"><i style="width:' + r.conviction + '%"></i></span><b>' + r.conviction + '</b></span></td>' +
+        '<td class="num ' + (nph >= 0 ? 'up' : 'down') + '">' + money2(nph) + '</td>' +
         '<td><span class="verdict ' + VCLASS[r.verdict] + '">' + r.verdict + '</span></td></tr>';
     }).join('');
   }
@@ -146,28 +175,26 @@
   });
 
   // — detail view —
-  function factor(label, value, frac, cls, text) {
+  function factor(label, frac, cls, text) {
     return '<div class="factor"><span class="fname">' + label + '</span>' +
       '<span class="fbar"><i class="' + cls + '" style="width:' + Math.max(2, Math.min(100, frac * 100)) + '%"></i></span>' +
       '<b>' + text + '</b></div>';
   }
+  function metric(label, value) {
+    return '<div class="metric"><small>' + label + '</small><b>' + value + '</b></div>';
+  }
   function openDetail(slug) {
     var r = bySlug[slug];
     if (!r) return;
-    var peers = r.category ? peersOf[r.category] : null;
-    var fallback = !(peers && peers.peers >= 3);
+    var f = r.farm;
     var age = ageDays(r.listed_at);
-    var why = esc(r.name) + ' ranks #' + r.rank + ' of ' + rows.length + ': ' + money(r.tvl_usd) +
-      ' of TVL priced at the ' + (fallback
-        ? 'snapshot-wide median multiple of ' + r.peer_multiple.toFixed(3) + '\u00d7 (its category has too few priced live peers to price itself)'
-        : esc(r.category || '') + ' peer multiple of ' + r.peer_multiple.toFixed(3) + '\u00d7') +
-      ', momentum \u00d7' + r.momentum.toFixed(3) + ' from a ' +
-      (r.change_7d === null ? 'unreported' : (r.change_7d > 0 ? '+' : '') + r.change_7d.toFixed(1) + '%') +
-      ' seven-day move, maturity \u00d7' + r.maturity.toFixed(3) +
-      (age === null ? ' with no listing date recorded' : ' for ' + (age / 365.25).toFixed(1) + ' years with no token recorded') +
-      (r.originality < 1
-        ? ', and originality \u00d7' + r.originality.toFixed(2) + ' — a product of a token that already trades, so the radar discounts it hard and says so.'
-        : ', at full originality \u00d71.00 — a standalone protocol with a launch still ahead of it.');
+    var why = esc(r.name) + ' ranks #' + r.rank + ' of ' + rows.length + ' by implied value: the fitted size curve reads ' +
+      money(r.implied_value_usd) + ' at its ' + money(r.tvl_usd) + ' of TVL (a fitted multiple of ' + r.fitted_multiple.toFixed(3) + '\u00d7, ' +
+      'shrinking with size exactly as the priced peers\u2019 own curve does). Its peer-record launch odds are ' + pct(r.launch_odds, 1) +
+      ' — the logistic model\u2019s read of a protocol with this size, age' +
+      (age === null ? ' (unrecorded)' : ' of ' + (age / 365.25).toFixed(1) + ' years') +
+      ', momentum and category record, held-out tested at AUC ' + M.odds.auc.toFixed(3) + '. Rank is by launch value; ' +
+      'the farm verdict below is a separate question — whether farming it pays at retail size.';
     $('detail').innerHTML =
       '<button class="close" id="d-close">CLOSE ✕</button>' +
       '<h2>' + esc(r.name) + '</h2>' +
@@ -177,23 +204,37 @@
         '<span class="verdict ' + VCLASS[r.verdict] + '">' + r.verdict + '</span></div>' +
       '<div class="metrics">' +
         metric('TVL', money(r.tvl_usd)) +
-        metric('CONVICTION', r.conviction + ' / 100') +
+        metric('LAUNCH ODDS', pct(r.launch_odds, 1)) +
         metric('TOKENLESS AGE', ageText(r.listed_at)) +
+        metric('FITTED MULTIPLE', r.fitted_multiple.toFixed(3) + '\u00d7') +
         metric('CATEGORY', esc(r.category || '—')) +
-        metric('CHAINS', esc(String(r.chains.length)) + ' · ' + esc(r.chains.slice(0, 2).join(', '))) +
         metric('LISTED', esc(r.listed_at || 'unrecorded')) +
       '</div>' +
-      '<h3>HOW THE MODEL PRICES IT</h3>' +
-      factor('TVL BASE', r.tvl_usd, Math.min(1, r.tvl_usd / 3e9), 'green', money(r.tvl_usd)) +
-      factor('PEER MULTIPLE', r.peer_multiple, r.peer_multiple / 1.5, '', r.peer_multiple.toFixed(3) + '\u00d7') +
-      factor('MOMENTUM', r.momentum, (r.momentum - 0.8) / 0.4, r.momentum >= 1 ? 'green' : 'amber', '\u00d7' + r.momentum.toFixed(3)) +
-      factor('MATURITY', r.maturity, r.maturity, '', '\u00d7' + r.maturity.toFixed(3)) +
-      factor('ORIGINALITY', r.originality, r.originality, r.originality < 1 ? 'red' : 'green', '\u00d7' + r.originality.toFixed(2)) +
-      '<p class="note">' + (peers && peers.peers >= 3
-        ? 'Peer multiple: the median market-cap/TVL of ' + peers.peers + ' live ' + esc(r.category || '') + ' protocols in the same snapshot.'
-        : 'Peer multiple: ' + esc(r.category || 'this category') + ' has only ' + (peers ? peers.peers : 0) +
-          ' priced live peer' + (peers && peers.peers === 1 ? '' : 's') + ' in the snapshot, so the snapshot-wide median multiple prices it instead.') + '</p>' +
+      '<h3>HOW THE FIT PRICES IT</h3>' +
+      factor('TVL BASE', Math.min(1, r.tvl_usd / 3e9), 'green', money(r.tvl_usd)) +
+      factor('SIZE-CURVE MULTIPLE', r.fitted_multiple / 0.5, '', r.fitted_multiple.toFixed(3) + '\u00d7') +
+      factor('LAUNCH ODDS', r.launch_odds, r.launch_odds >= 0.5 ? 'green' : 'amber', pct(r.launch_odds, 1)) +
+      factor('PRO-RATA SHARE', f.pro_rata_share / 0.0001, 'amber', pct(f.pro_rata_share, 4)) +
+      '<p class="note">Size curve: ' + esc(M.formula) + '. Odds: logistic regression on ' +
+        esc(M.odds.features.join(', ')) + '; held-out \u00d72 AUC ' + M.odds.auc.toFixed(3) +
+        ', Brier ' + M.odds.brier.toFixed(3) + ' against a base-rate Brier of ' + M.odds.base_brier.toFixed(3) + '.</p>' +
       '<h3>WHY THIS RANK</h3><p class="why">' + why + '</p>' +
+      '<h3>FARM ECONOMICS — THE VERDICT MATH</h3>' +
+      '<div class="metrics">' +
+        metric('CAPITAL', money(f.capital_usd)) +
+        metric('GAS (MID)', money2(f.gas_usd)) +
+        metric('DURATION', f.weeks + ' WEEKS') +
+        metric('ACTIVE HOURS', String(f.active_hours)) +
+        metric('GROSS EV', money2(f.gross_ev_usd)) +
+        metric('OPPORTUNITY COST', money2(f.opportunity_cost_usd)) +
+        metric('NET EV', money2(f.net_ev_usd)) +
+        metric('NET PER HOUR', money2(f.net_per_hour_usd)) +
+        metric('VERDICT', r.verdict) +
+      '</div>' +
+      '<p class="note">Gross EV = launch odds \u00d7 implied value \u00d7 the 5% community-pool scenario \u00d7 your ' +
+        pct(f.pro_rata_share, 4) + ' pro-rata share of TVL. Net EV subtracts gas and a 5%-a-year opportunity cost on the capital. ' +
+        'At retail size against a whole protocol\u2019s TVL the share is tiny and most verdicts are honestly negative — ' +
+        'sort the board by NET $/H to find the few positive edges.</p>' +
       '<h3>FARM PLAN — ' + r.farm_steps.length + ' STEPS</h3>' +
       '<ol class="steps">' + r.farm_steps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>' +
       '<p class="note">Costs and durations are the plan\u2019s own estimates, in the open. The protocol records no token in the snapshot; that is DefiLlama\u2019s record, not proof none exists.</p>';
@@ -201,9 +242,6 @@
     $('scrim').hidden = false;
     $('d-close').addEventListener('click', closeDetail);
     $('detail').scrollTop = 0;
-  }
-  function metric(label, value) {
-    return '<div class="metric"><small>' + label + '</small><b>' + value + '</b></div>';
   }
   function closeDetail() { $('detail').hidden = true; $('scrim').hidden = true; }
   $('scrim').addEventListener('click', closeDetail);

@@ -34,11 +34,13 @@ code, .mono, td.num, .stat b, .count { font-family: ui-monospace, "Cascadia Mono
 .stat b { display: block; font-size: 24px; font-weight: 700; color: #f2fbf7; margin-top: 2px; }
 .stat em { font-style: normal; font-size: 11px; color: #7e968d; }
 
-/* — model strip — */
-.model-strip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #0a0f0c; border: 1px dashed #27503f; padding: 8px 13px; }
-.model-label { background: #2ee6a8; color: #04150d; font-weight: 800; font-size: 11px; letter-spacing: 2px; padding: 3px 8px; }
-.model-strip code { color: #2ee6a8; font-size: 13.5px; letter-spacing: .4px; }
-.model-note { color: #93aa9f; font-size: 12px; flex: 1; min-width: 280px; }
+/* — integrity strip — */
+.integrity { display: grid; grid-template-columns: auto 1.35fr 1.25fr 1fr 1.25fr; gap: 10px; align-items: stretch; background: #0a0f0c; border: 1px dashed #27503f; padding: 9px 12px; }
+.model-label { background: #2ee6a8; color: #04150d; font-weight: 800; font-size: 11px; letter-spacing: 2px; padding: 3px 8px; align-self: start; }
+.icell { border-left: 1px solid #1d2b30; padding-left: 10px; min-width: 0; }
+.icell small { display: block; font-size: 9.5px; letter-spacing: 1.6px; color: #7e968d; }
+.icell b { display: block; font-size: 12.8px; font-weight: 700; color: #2ee6a8; margin-top: 2px; overflow-wrap: anywhere; }
+.icell em { font-style: normal; display: block; font-size: 11px; color: #93aa9f; margin-top: 1px; }
 
 /* — controls — */
 .controls { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin: 14px 0 10px; }
@@ -70,6 +72,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tvl { color: #d9e8e2; }
 .up { color: #2ee6a8; } .down { color: #ff6259; } .flat { color: #61766e; }
 .implied { color: #2ee6a8; font-weight: 700; font-size: 15px; }
+.odds { color: #43c6d8; font-weight: 650; }
 .conv { display: flex; align-items: center; gap: 8px; min-width: 110px; }
 .conv .bar { flex: 1; height: 6px; background: #16211c; position: relative; }
 .conv .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1d7a55, #2ee6a8); display: block; }
