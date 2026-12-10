@@ -67,7 +67,7 @@
     cell('SIZE CURVE — HUBER FIT',
       esc(M.formula),
       'held-out log-RMSE ' + M.size_curve.mean_log_rmse.toFixed(3) + ' over 2 splits') +
-    cell('LAUNCH ODDS — LOGISTIC',
+    cell('LAUNCH ODDS — FITTED BLEND',
       'AUC ' + M.odds.auc.toFixed(3) + ' · BRIER ' + M.odds.brier.toFixed(3),
       'held-out \u00d72: ' + v0.auc.toFixed(3) + '/' + v0.brier.toFixed(3) + ' and ' + v1.auc.toFixed(3) + '/' + v1.brier.toFixed(3) +
       ' · base-rate Brier ' + M.odds.base_brier.toFixed(3)) +
@@ -191,7 +191,7 @@
     var why = esc(r.name) + ' ranks #' + r.rank + ' of ' + rows.length + ' by implied value: the fitted size curve reads ' +
       money(r.implied_value_usd) + ' at its ' + money(r.tvl_usd) + ' of TVL (a fitted multiple of ' + r.fitted_multiple.toFixed(3) + '\u00d7, ' +
       'shrinking with size exactly as the priced peers\u2019 own curve does). Its peer-record launch odds are ' + pct(r.launch_odds, 1) +
-      ' — the logistic model\u2019s read of a protocol with this size, age' +
+      ' — the calibrated blend\u2019s read of a protocol with this size, age' +
       (age === null ? ' (unrecorded)' : ' of ' + (age / 365.25).toFixed(1) + ' years') +
       ', momentum and category record, held-out tested at AUC ' + M.odds.auc.toFixed(3) + '. Rank is by launch value; ' +
       'the farm verdict below is a separate question — whether farming it pays at retail size.';
@@ -215,7 +215,7 @@
       factor('SIZE-CURVE MULTIPLE', r.fitted_multiple / 0.5, '', r.fitted_multiple.toFixed(3) + '\u00d7') +
       factor('LAUNCH ODDS', r.launch_odds, r.launch_odds >= 0.5 ? 'green' : 'amber', pct(r.launch_odds, 1)) +
       factor('PRO-RATA SHARE', f.pro_rata_share / 0.0001, 'amber', pct(f.pro_rata_share, 4)) +
-      '<p class="note">Size curve: ' + esc(M.formula) + '. Odds: logistic regression on ' +
+      '<p class="note">Size curve: ' + esc(M.formula) + '. Odds: a 2:1 blend of logistic regression and a Gaussian discriminant, Platt-calibrated on cross-fitted predictions, over ' +
         esc(M.odds.features.join(', ')) + '; held-out \u00d72 AUC ' + M.odds.auc.toFixed(3) +
         ', Brier ' + M.odds.brier.toFixed(3) + ' against a base-rate Brier of ' + M.odds.base_brier.toFixed(3) + '.</p>' +
       '<h3>WHY THIS RANK</h3><p class="why">' + why + '</p>' +

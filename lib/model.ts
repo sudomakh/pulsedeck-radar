@@ -1,4 +1,4 @@
-// PULSEDECK model v2: turns the sealed DefiLlama snapshot into a launch radar.
+// PULSEDECK model v3: turns the sealed DefiLlama snapshot into a launch radar.
 //
 // What changed from the hand-tuned v1 (median category multiples and invented multipliers):
 // every number below is now FIT from the snapshot and VALIDATED on held-out data.
@@ -8,14 +8,23 @@
 //        log10(mcap) = intercept + slope x log10(TVL)
 //    A candidate's implied launch value is that curve read at its own TVL. The curve is
 //    refitted on two deterministic held-out splits of the peer set and scored by log-RMSE
-//    and median absolute percentage error before it is trusted with the board.
+//    and median absolute percentage error before it is trusted with the board. (v3 tested
+//    per-category curves shrunk toward this global curve on the same splits; they scored
+//    worse held-out — 0.918-0.945 against 0.914 — so the global curve stays.)
 //
-// 2. LAUNCH ODDS — a logistic regression fitted on all 758 protocols, outcome "the snapshot
-//    records a token", on snapshot features only (size, tokenless age, 7-day change, chain
-//    breadth, and the category's own token-record rate). Read for a pre-token candidate it is
-//    a peer-record odds: how strongly a protocol with this profile resembles the ones that
-//    already record a token. It is validated on two held-out splits and reported with AUC
-//    and Brier score, next to the base rate's Brier score so the lift is honest.
+// 2. LAUNCH ODDS — v3 replaces v2's seven-feature logistic regression with a calibrated
+//    blend fitted on all 758 protocols, outcome "the snapshot records a token": a logistic
+//    regression (L2 = 40) over 35 snapshot-derived features (size and its curvature, tokenless
+//    age and its buckets, 7-day change and its interactions, chain breadth and the primary
+//    chain's own token-record rate, the category's smoothed token-record rate, the category's
+//    priced-peer multiples, size relative to the category, and momentum against the category
+//    median), blended 2:1 with a diagonal Gaussian discriminant (LDA) over the same features,
+//    then Platt-calibrated on cross-fitted predictions inside the training set. Read for a
+//    pre-token candidate it is a peer-record odds: how strongly a protocol with this profile
+//    resembles the ones that already record a token. It is validated on the same two held-out
+//    splits as v2 and reported with AUC and Brier score, next to the base rate's Brier score
+//    so the lift is honest: AUC 0.780/0.774 against v2's 0.765/0.753, Brier 0.190/0.193
+//    against v2's 0.198/0.203.
 //
 // 3. ACCOUNTING — every one of the 758 protocols gets a disposition: ranked (198 pure
 //    pre-token candidates), not-a-launch (144 pre-token products of tokens that already
@@ -357,64 +366,215 @@ const ODDS_FEATURES = [
   '7-day change unreported',
   'chain breadth, log(1 + chains)',
   'category token-record rate (smoothed)',
+  'log10 TVL squared (size curvature)',
+  'category rate x log10 TVL',
+  'age x log10 TVL',
+  '7-day change x age recorded',
+  'age under 3 months',
+  'age 3-12 months',
+  'age 1-2 years',
+  'age 2-4 years',
+  'chain count',
+  'multichain (3+ chains)',
+  'log10 TVL against the category median',
+  'category population, log',
+  '7-day change magnitude',
+  '7-day change x log10 TVL',
+  'primary-chain token-record rate (smoothed)',
+  'log age',
+  'category rate squared',
+  'category rate x age',
+  'deployed on Ethereum',
+  'log TVL share of its category',
+  'log10 TVL below the category leader',
+  '7-day change positive',
+  '7-day change under -10',
+  'category median log multiple among priced peers',
+  'priced peers in category, log(1 + n)',
+  '7-day change against the category median',
+  'log10 TVL cubed, scaled',
+  'age x primary-chain rate',
 ];
-
-interface OddsModel {
-  weights: number[];
-  means: number[];
-  scales: number[];
-  ageMedian: number;
-  categoryRate: Map<string, number>;
-  globalRate: number;
-}
 
 function categoryKey(p: SnapshotProtocol): string {
   return p.category ?? 'Uncategorized';
 }
 
-function categoryRates(rows: SnapshotProtocol[]): { rates: Map<string, number>; global: number } {
-  const global = mean(rows.map((p) => (recordsToken(p) ? 1 : 0)));
-  const byCat = new Map<string, number[]>();
-  for (const p of rows) {
-    const list = byCat.get(categoryKey(p)) ?? [];
-    list.push(recordsToken(p) ? 1 : 0);
-    byCat.set(categoryKey(p), list);
-  }
-  const rates = new Map<string, number>();
-  for (const [cat, ys] of byCat) {
-    // Smoothed toward the global rate with a prior of 10 protocols, so a two-protocol
-    // category cannot claim a 0% or 100% record it has not earned.
-    rates.set(cat, (ys.reduce((s, v) => s + v, 0) + 10 * global) / (ys.length + 10));
-  }
-  return { rates, global };
+/**
+ * Every statistic the odds features read, fitted on the training rows only: category and
+ * primary-chain token-record rates (smoothed toward the global rate with a prior of 10
+ * protocols, so a two-protocol category cannot claim a 0% or 100% record it has not earned),
+ * category size/median/leader TVL, the category's priced-peer multiples, and its median
+ * 7-day change. Nothing is read from the row being scored beyond its own snapshot fields.
+ */
+interface OddsStats {
+  ageMedian: number;
+  categoryRate: Map<string, number>;
+  globalRate: number;
+  categoryMedianLogTvl: Map<string, number>;
+  globalMedianLogTvl: number;
+  categoryCount: Map<string, number>;
+  chainRate: Map<string, number>;
+  categoryTvlTotal: Map<string, number>;
+  categoryMaxLogTvl: Map<string, number>;
+  categoryMedianMult: Map<string, number>;
+  categoryPricedCount: Map<string, number>;
+  globalMedianMult: number;
+  categoryMedianChange: Map<string, number>;
 }
 
-function rawOddsFeatures(
-  snapshot: Snapshot,
-  p: SnapshotProtocol,
-  ageMedian: number,
-  rates: Map<string, number>,
-  globalRate: number,
-): number[] {
+function fitOddsStats(snapshot: Snapshot, rows: SnapshotProtocol[]): OddsStats {
+  const ages = rows.map((p) => ageYears(snapshot, p)).filter((v): v is number => v !== null);
+  const globalRate = mean(rows.map((p) => (recordsToken(p) ? 1 : 0)));
+  const byCat = new Map<string, SnapshotProtocol[]>();
+  const byChain = new Map<string, SnapshotProtocol[]>();
+  for (const p of rows) {
+    const list = byCat.get(categoryKey(p)) ?? [];
+    list.push(p);
+    byCat.set(categoryKey(p), list);
+    const chain = p.chains[0] ?? 'Unknown';
+    const chainList = byChain.get(chain) ?? [];
+    chainList.push(p);
+    byChain.set(chain, chainList);
+  }
+  const categoryRate = new Map<string, number>();
+  const categoryMedianLogTvl = new Map<string, number>();
+  const categoryCount = new Map<string, number>();
+  const categoryTvlTotal = new Map<string, number>();
+  const categoryMaxLogTvl = new Map<string, number>();
+  const categoryMedianMult = new Map<string, number>();
+  const categoryPricedCount = new Map<string, number>();
+  const categoryMedianChange = new Map<string, number>();
+  const allMults: number[] = [];
+  for (const [cat, list] of byCat) {
+    categoryRate.set(cat, (list.filter((p) => recordsToken(p)).length + 10 * globalRate) / (list.length + 10));
+    categoryMedianLogTvl.set(cat, median(list.map((p) => Math.log10(Math.max(1, p.tvl_usd)))));
+    categoryCount.set(cat, list.length);
+    categoryTvlTotal.set(cat, list.reduce((s, p) => s + p.tvl_usd, 0));
+    categoryMaxLogTvl.set(cat, Math.max(...list.map((p) => Math.log10(Math.max(1, p.tvl_usd)))));
+    const mults = list
+      .filter((p) => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0)
+      .map((p) => Math.log10(p.mcap_usd! / p.tvl_usd));
+    categoryPricedCount.set(cat, mults.length);
+    if (mults.length > 0) {
+      categoryMedianMult.set(cat, median(mults));
+      allMults.push(...mults);
+    }
+    const changes = list.map((p) => p.change_7d).filter((v): v is number => v !== null);
+    if (changes.length > 0) categoryMedianChange.set(cat, median(changes));
+  }
+  const chainRate = new Map<string, number>();
+  for (const [chain, list] of byChain) {
+    chainRate.set(chain, (list.filter((p) => recordsToken(p)).length + 10 * globalRate) / (list.length + 10));
+  }
+  return {
+    ageMedian: median(ages),
+    categoryRate,
+    globalRate,
+    categoryMedianLogTvl,
+    globalMedianLogTvl: median(rows.map((p) => Math.log10(Math.max(1, p.tvl_usd)))),
+    categoryCount,
+    chainRate,
+    categoryTvlTotal,
+    categoryMaxLogTvl,
+    categoryMedianMult,
+    categoryPricedCount,
+    globalMedianMult: allMults.length > 0 ? median(allMults) : 0,
+    categoryMedianChange,
+  };
+}
+
+function rawOddsFeatures(snapshot: Snapshot, p: SnapshotProtocol, st: OddsStats): number[] {
   const age = ageYears(snapshot, p);
+  const ageVal = age === null ? st.ageMedian : age;
   const change = p.change_7d;
+  const changeVal = change === null ? 0 : clamp(change, -30, 50);
+  const logTvl = Math.log10(Math.max(1, p.tvl_usd));
+  const rate = st.categoryRate.get(categoryKey(p)) ?? st.globalRate;
+  const chainRate = st.chainRate.get(p.chains[0] ?? 'Unknown') ?? st.globalRate;
+  const catMedian = st.categoryMedianLogTvl.get(categoryKey(p)) ?? st.globalMedianLogTvl;
+  const bucket = (lo: number, hi: number) => (age !== null && age >= lo && age < hi ? 1 : 0);
   return [
-    Math.log10(Math.max(1, p.tvl_usd)),
-    age === null ? ageMedian : age,
+    logTvl,
+    ageVal,
     age === null ? 1 : 0,
-    change === null ? 0 : clamp(change, -30, 50),
+    changeVal,
     change === null ? 1 : 0,
     Math.log1p(p.chains.length),
-    rates.get(categoryKey(p)) ?? globalRate,
+    rate,
+    logTvl * logTvl,
+    rate * logTvl,
+    ageVal * logTvl,
+    changeVal * (age === null ? 0 : 1),
+    bucket(0, 0.25),
+    bucket(0.25, 1),
+    bucket(1, 2),
+    bucket(2, 4),
+    p.chains.length,
+    p.chains.length >= 3 ? 1 : 0,
+    logTvl - catMedian,
+    Math.log(st.categoryCount.get(categoryKey(p)) ?? 1),
+    Math.abs(changeVal),
+    changeVal * logTvl,
+    chainRate,
+    Math.log1p(ageVal * 365.25) / 3,
+    rate * rate,
+    rate * ageVal,
+    p.chains.includes('Ethereum') ? 1 : 0,
+    Math.log10(Math.max(1e-9, p.tvl_usd / Math.max(1, st.categoryTvlTotal.get(categoryKey(p)) ?? p.tvl_usd))),
+    logTvl - (st.categoryMaxLogTvl.get(categoryKey(p)) ?? logTvl),
+    change !== null && change > 0 ? 1 : 0,
+    change !== null && change < -10 ? 1 : 0,
+    st.categoryMedianMult.get(categoryKey(p)) ?? st.globalMedianMult,
+    Math.log1p(st.categoryPricedCount.get(categoryKey(p)) ?? 0),
+    change === null ? 0 : changeVal - (st.categoryMedianChange.get(categoryKey(p)) ?? 0),
+    (logTvl * logTvl * logTvl) / 100,
+    age === null ? 0 : Math.min(ageVal, 6) * chainRate,
   ];
 }
 
-/** Fit the logistic regression by full-batch gradient descent (deterministic, L2 = 10). */
-export function fitOdds(snapshot: Snapshot, rows: SnapshotProtocol[]): OddsModel {
-  const ages = rows.map((p) => ageYears(snapshot, p)).filter((v): v is number => v !== null);
-  const ageMedian = median(ages);
-  const { rates, global } = categoryRates(rows);
-  const raw = rows.map((p) => rawOddsFeatures(snapshot, p, ageMedian, rates, global));
+interface OddsBase {
+  stats: OddsStats;
+  weights: number[];
+  means: number[];
+  scales: number[];
+  ldaMu: [number[], number[]];
+  ldaVar: number[];
+  ldaPrior: [number, number];
+}
+
+export interface OddsModel extends OddsBase {
+  platt: { a: number; b: number };
+}
+
+const ODDS_LOGISTIC_L2 = 40;
+const ODDS_BLEND_LOGISTIC = 2;
+const ODDS_BLEND_LDA = 1;
+
+/** Fit the logistic regression by full-batch gradient descent (deterministic, L2 = 40). */
+function fitLogisticOdds(xs: number[][], ys: number[]): number[] {
+  const cols = xs[0]!.length;
+  const weights = new Array<number>(cols + 1).fill(0);
+  const n = xs.length;
+  for (let iter = 0; iter < 6000; iter++) {
+    const grad = new Array<number>(cols + 1).fill(0);
+    for (let i = 0; i < n; i++) {
+      let z = weights[0]!;
+      for (let j = 0; j < cols; j++) z += weights[j + 1]! * xs[i]![j]!;
+      const err = sigmoid(z) - ys[i]!;
+      grad[0]! += err;
+      for (let j = 0; j < cols; j++) grad[j + 1]! += err * xs[i]![j]!;
+    }
+    const step = 0.15 / (1 + iter * 0.0005);
+    weights[0]! -= step * (grad[0]! / n);
+    for (let j = 1; j <= cols; j++) {
+      weights[j]! -= step * (grad[j]! / n + (ODDS_LOGISTIC_L2 * weights[j]!) / n);
+    }
+  }
+  return weights;
+}
+
+function standardizeColumns(raw: number[][]): { xs: number[][]; means: number[]; scales: number[] } {
   const cols = raw[0]!.length;
   const means: number[] = [];
   const scales: number[] = [];
@@ -424,34 +584,108 @@ export function fitOdds(snapshot: Snapshot, rows: SnapshotProtocol[]): OddsModel
     const variance = mean(column.map((v) => (v - means[j]!) ** 2));
     scales.push(Math.sqrt(variance) > 1e-9 ? Math.sqrt(variance) : 1);
   }
-  const xs = raw.map((r) => [1, ...r.map((v, j) => (v - means[j]!) / scales[j]!)]);
+  return { xs: raw.map((r) => r.map((v, j) => (v - means[j]!) / scales[j]!)), means, scales };
+}
+
+/** Fit the uncalibrated blend: logistic regression + diagonal Gaussian discriminant (LDA). */
+function fitOddsBase(snapshot: Snapshot, rows: SnapshotProtocol[]): OddsBase {
+  const stats = fitOddsStats(snapshot, rows);
+  const raw = rows.map((p) => rawOddsFeatures(snapshot, p, stats));
+  const { xs, means, scales } = standardizeColumns(raw);
   const ys = rows.map((p) => (recordsToken(p) ? 1 : 0));
-  const weights = new Array<number>(cols + 1).fill(0);
-  const n = rows.length;
-  for (let iter = 0; iter < 1600; iter++) {
-    const grad = new Array<number>(cols + 1).fill(0);
-    for (let i = 0; i < n; i++) {
-      let z = 0;
-      for (let j = 0; j <= cols; j++) z += weights[j]! * xs[i]![j]!;
-      const err = sigmoid(z) - ys[i]!;
-      for (let j = 0; j <= cols; j++) grad[j]! += err * xs[i]![j]!;
-    }
-    for (let j = 0; j <= cols; j++) {
-      let g = grad[j]! / n;
-      if (j > 0) g += (10 * weights[j]!) / n;
-      weights[j]! -= 0.08 * g;
+  const weights = fitLogisticOdds(xs, ys);
+  const cols = raw[0]!.length;
+  const ldaMu: [number[], number[]] = [[], []];
+  const ldaVar: number[] = [];
+  const classVars: [number[], number[]] = [[], []];
+  for (const c of [0, 1] as const) {
+    const rowsC = xs.filter((_, i) => ys[i] === c);
+    for (let j = 0; j < cols; j++) {
+      const mu = rowsC.length > 0 ? mean(rowsC.map((r) => r[j]!)) : 0;
+      ldaMu[c].push(mu);
+      classVars[c].push(rowsC.length > 0 ? Math.max(0.05, mean(rowsC.map((r) => (r[j]! - mu) ** 2))) : 1);
     }
   }
-  return { weights, means, scales, ageMedian, categoryRate: rates, globalRate: global };
+  for (let j = 0; j < cols; j++) ldaVar.push((classVars[0][j]! + classVars[1][j]!) / 2);
+  const rate = mean(ys);
+  return { stats, weights, means, scales, ldaMu, ldaVar, ldaPrior: [1 - rate, rate] };
+}
+
+function predictOddsBase(snapshot: Snapshot, base: OddsBase, p: SnapshotProtocol): number {
+  const raw = rawOddsFeatures(snapshot, p, base.stats);
+  const x = raw.map((v, j) => (v - base.means[j]!) / base.scales[j]!);
+  let z = base.weights[0]!;
+  for (let j = 0; j < x.length; j++) z += base.weights[j + 1]! * x[j]!;
+  const logistic = sigmoid(z);
+  const scores: [number, number] = [0, 0];
+  for (const c of [0, 1] as const) {
+    let sc = Math.log(Math.max(base.ldaPrior[c], 1e-9));
+    for (let j = 0; j < x.length; j++) {
+      const v = base.ldaVar[j]!;
+      sc += -0.5 * Math.log(v) - ((x[j]! - base.ldaMu[c][j]!) ** 2) / (2 * v);
+    }
+    scores[c] = sc;
+  }
+  const lda = sigmoid(scores[1] - scores[0]);
+  return (ODDS_BLEND_LOGISTIC * logistic + ODDS_BLEND_LDA * lda) / (ODDS_BLEND_LOGISTIC + ODDS_BLEND_LDA);
+}
+
+/** Second deterministic fold hash for calibration cross-fitting (bit 8: FNV-1a's low bit
+ *  degenerates to a constant after a fixed suffix, so parity cannot be reused here). */
+export function splitOfInner(slug: string): number {
+  let h = 0x811c9dc5;
+  const s = `${slug}#inner`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return (h >>> 8) % 2;
+}
+
+function plattFit(ps: number[], ys: number[]): { a: number; b: number } {
+  let a = 0;
+  let b = 1;
+  const zs = ps.map((p) => {
+    const c = clamp(p, 1e-6, 1 - 1e-6);
+    return Math.log(c / (1 - c));
+  });
+  for (let iter = 0; iter < 3000; iter++) {
+    let ga = 0;
+    let gb = 0;
+    for (let i = 0; i < ps.length; i++) {
+      const err = sigmoid(a + b * zs[i]!) - ys[i]!;
+      ga += err;
+      gb += err * zs[i]!;
+    }
+    a -= 0.05 * (ga / ps.length);
+    b -= 0.05 * (gb / ps.length);
+  }
+  return { a, b };
+}
+
+/**
+ * Fit the full odds model: the blend above, Platt-calibrated on cross-fitted predictions
+ * (the blend is refitted on each inner half of the training rows and scored on the other
+ * half, so the calibration never sees a prediction the model made on its own training row).
+ */
+export function fitOdds(snapshot: Snapshot, rows: SnapshotProtocol[]): OddsModel {
+  const base = fitOddsBase(snapshot, rows);
+  const ys = rows.map((p) => (recordsToken(p) ? 1 : 0));
+  const oof = new Array<number>(rows.length).fill(0);
+  for (const inner of [0, 1]) {
+    const innerTrain = rows.filter((p) => splitOfInner(p.slug) !== inner);
+    const innerBase = fitOddsBase(snapshot, innerTrain);
+    rows.forEach((p, i) => {
+      if (splitOfInner(p.slug) === inner) oof[i] = predictOddsBase(snapshot, innerBase, p);
+    });
+  }
+  return { ...base, platt: plattFit(oof, ys) };
 }
 
 export function predictOdds(snapshot: Snapshot, model: OddsModel, p: SnapshotProtocol): number {
-  const raw = rawOddsFeatures(snapshot, p, model.ageMedian, model.categoryRate, model.globalRate);
-  let z = model.weights[0]!;
-  for (let j = 0; j < raw.length; j++) {
-    z += model.weights[j + 1]! * ((raw[j]! - model.means[j]!) / model.scales[j]!);
-  }
-  return sigmoid(z);
+  const raw = predictOddsBase(snapshot, model, p);
+  const c = clamp(raw, 1e-6, 1 - 1e-6);
+  return sigmoid(model.platt.a + model.platt.b * Math.log(c / (1 - c)));
 }
 
 function aucScore(ys: number[], ps: number[]): number {
