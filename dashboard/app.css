@@ -26,9 +26,11 @@ code, .mono, td.num, .stat b, .count { font-family: ui-monospace, "Cascadia Mono
 .snapshot-tag b { color: #ffb224; font-weight: 600; }
 
 /* — stats strip — */
-.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0 10px; }
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 14px 0 10px; }
 .stat { background: #0b1114; border: 1px solid #1d2b30; border-top: 3px solid #2ee6a8; padding: 10px 13px 9px; }
 .stat.amber { border-top-color: #ffb224; }
+.stat.green { border-top-color: #2ee6a8; background: #0a1712; }
+.stat.green b { color: #2ee6a8; font-size: 30px; }
 .stat.ice { border-top-color: #43c6d8; }
 .stat small { display: block; font-size: 10px; letter-spacing: 1.8px; color: #7e968d; }
 .stat b { display: block; font-size: 24px; font-weight: 700; color: #f2fbf7; margin-top: 2px; }
@@ -109,7 +111,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .metric small { display: block; font-size: 9.5px; letter-spacing: 1.5px; color: #7e968d; }
 .metric b { font-size: 15.5px; color: #f2fbf7; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 650; }
 .detail h3 { font-size: 11px; letter-spacing: 2.2px; color: #ffb224; margin: 13px 0 7px; }
-.factor { display: grid; grid-template-columns: 118px 1fr 62px; align-items: center; gap: 10px; margin: 4px 0; font-size: 12.5px; }
+.factor { display: grid; grid-template-columns: 134px 1fr 62px; align-items: center; gap: 10px; margin: 4px 0; font-size: 12.5px; }
 .factor .fname { color: #a9c4ba; letter-spacing: .6px; }
 .factor .fbar { height: 8px; background: #16211c; position: relative; }
 .factor .fbar i { position: absolute; inset: 0 auto 0 0; background: #43c6d8; display: block; }
@@ -124,3 +126,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
 .note { font-size: 12px; color: #7e968d; margin-top: 12px; }
+
+/* — hero panels: best farm edges + top launch candidates — */
+.hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; margin: 0 0 10px; }
+.panel { background: #0b1114; border: 1px solid #1d2b30; padding: 10px 14px 8px; }
+.panel.edges { border-top: 3px solid #2ee6a8; }
+.panel.cands { border-top: 3px solid #43c6d8; }
+.panel h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 2px; color: #f2fbf7; }
+.panel h2 span { font-size: 10.5px; letter-spacing: 1px; color: #7e968d; font-weight: 400; margin-left: 6px; }
+.edge { display: flex; align-items: center; gap: 12px; padding: 5px 4px; border-bottom: 1px solid #131e22; cursor: pointer; }
+.edge:hover { background: #0f1a15; }
+.erank { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; font-weight: 800; color: #2ee6a8; width: 20px; text-align: center; }
+.cands .erank { color: #43c6d8; }
+.ename { flex: 1; min-width: 0; }
+.ename b { color: #f2fbf7; font-size: 15px; font-weight: 700; }
+.ename small { display: block; color: #7e968d; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ecost, .enet { text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13.5px; color: #d9e8e2; white-space: nowrap; }
+.ecost small, .enet small { display: block; font-size: 9px; letter-spacing: 1.5px; color: #61766e; }
+.ehour { text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 19px; font-weight: 800; white-space: nowrap; min-width: 92px; }
+.ehour small { display: block; font-size: 9px; letter-spacing: 1.5px; color: #61766e; font-weight: 400; }
+.ehour.ev { color: #43c6d8; }
+.panel-note { margin: 8px 0 2px; font-size: 12px; color: #93aa9f; line-height: 1.5; }
+.panel-note b { color: #2ee6a8; }
+.cands .panel-note b { color: #43c6d8; }
+.evv { color: #43c6d8; font-weight: 650; }
+.nph { font-weight: 750; font-size: 14.5px; }

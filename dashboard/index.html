@@ -12,15 +12,17 @@
     <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
     <div>
       <h1>PULSEDECK</h1>
-      <p>TOKEN LAUNCH RADAR — pre-token protocols ranked by implied launch value</p>
+      <p>TOKEN LAUNCH RADAR — which pre-token protocol is worth farming, priced and proven</p>
     </div>
   </div>
   <div class="snapshot-tag" id="snapshot-tag"></div>
 </header>
 
-<section class="stats" id="stats" aria-label="Radar statistics"></section>
+<section class="stats" id="stats" aria-label="Headline evidence"></section>
 
-<section class="integrity" id="integrity" aria-label="Model integrity — fitted and held-out tested"></section>
+<section class="hero" id="hero" aria-label="Best farm edges and top launch candidates"></section>
+
+<section class="integrity" id="integrity" aria-label="Model proof — fitted and held-out tested"></section>
 
 <section class="controls" aria-label="Board controls">
   <input id="q" type="search" placeholder="Search protocol or slug…" autocomplete="off">
@@ -30,8 +32,9 @@
   <label class="sort-label">SORT
     <select id="f-sort" aria-label="Sort the board">
       <option value="rank">Implied value</option>
-      <option value="odds">Launch odds</option>
+      <option value="ev">Expected value (odds × implied)</option>
       <option value="nethour">Net $ / hour</option>
+      <option value="odds">Launch odds</option>
       <option value="tvl">TVL</option>
       <option value="change">7d momentum</option>
       <option value="age">Tokenless age</option>
@@ -47,6 +50,7 @@
         <th class="num">#</th><th>PROTOCOL</th><th>CATEGORY</th><th>CHAINS</th>
         <th class="num">TVL</th><th class="num">7D %</th>
         <th class="num">LAUNCH ODDS</th><th class="num">IMPLIED VALUE</th>
+        <th class="num">EXPECTED VALUE</th>
         <th class="num">NET $/H</th><th>FARM VERDICT</th>
       </tr>
     </thead>
@@ -58,15 +62,15 @@
 <footer class="method">
   <div>
     <h2>THE FIT</h2>
-    <p>Value is a Huber-robust size curve fitted on the snapshot's priced peers — log market cap against log TVL — not a hand-set multiple. Launch odds are a calibrated blend of logistic regression and a Gaussian discriminant over 35 features of the snapshot's own token record (size and its curvature, age, 7-day change, chain breadth, category and chain record, category peer multiples). Both are refitted on two held-out splits before they are trusted; the strip above prints the scores.</p>
+    <p>Value is a Huber-robust size curve fitted on the snapshot's 128 priced peers — log market cap against log TVL — not a hand-set multiple. Launch odds are a calibrated blend of logistic regression and a Gaussian discriminant over 35 features of the snapshot's own token record. Both are refitted on two held-out splits before they are trusted; the evidence band above prints the scores.</p>
   </div>
   <div>
     <h2>THE ACCOUNTING</h2>
-    <p>All 758 protocols carry a disposition in the data: ranked, not-a-launch, or token-recorded. Only pure pre-token candidates are ranked — wrapped, staked, CEX and bridge/custody products of tokens that already trade are accounted, never ranked. The 40-protocol watchlist is the floor, and all 40 are on the board.</p>
+    <p>All 758 protocols carry a disposition in the data: 198 ranked, 144 not-a-launch, 416 token-recorded. Only pure pre-token candidates are ranked — wrapped, staked, CEX and bridge/custody products of tokens that already trade are accounted, never ranked. The 40-protocol watchlist is the floor, and all 40 are on the board.</p>
   </div>
   <div>
     <h2>READ IT HONESTLY</h2>
-    <p>&ldquo;Records no token&rdquo; is DefiLlama's record, not proof a token does not exist. An implied value is this radar's own claim about what a launch would be worth if the record stayed as it is — not a prediction that a token will be issued. Farm economics price one named scenario: a 5% community pool split pro-rata against TVL. Data: DefiLlama protocol snapshot, frozen at the date above.</p>
+    <p>&ldquo;Records no token&rdquo; is DefiLlama's record, not proof a token does not exist. An implied value is this radar's own claim about what a launch would be worth if the record stayed as it is — not a prediction that a token will be issued. Farm economics price one named scenario: a 5% community pool split pro-rata against TVL, less gas and opportunity cost. Data: DefiLlama protocol snapshot, frozen at the date above.</p>
   </div>
 </footer>
 
