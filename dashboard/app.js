@@ -1,4 +1,5 @@
-// PULSEDECK dashboard v4 (v3 model, presentation rebuilt for the cover). Reads window.PULSEDECK (written beside dashboard/ by main.ts from
+// PULSEDECK dashboard v5 (v3 model unchanged; cover rebuilt board-first after v4's hero
+// panels pushed the ranked list below the fold). Reads window.PULSEDECK (written beside dashboard/ by main.ts from
 // the same board the gate scores) and renders the board, the filters and a detail view per
 // protocol. No network, no framework: every byte it shows is in data.js.
 (function () {
@@ -52,12 +53,12 @@
   var v0 = M.odds.validation[0];
   var v1 = M.odds.validation[1];
   $('stats').innerHTML =
-    stat('green', 'LAUNCH-ODDS AUC', M.odds.auc.toFixed(3), 'held-out \u00d72: ' + v0.auc.toFixed(3) + ' / ' + v1.auc.toFixed(3)) +
-    stat('green', 'BRIER SCORE', M.odds.brier.toFixed(3), 'held-out \u00d72 \u00b7 base rate ' + M.odds.base_brier.toFixed(3)) +
     stat('', 'ACCOUNTED', S.accounted + ' / ' + S.scanned, 'every protocol has a disposition') +
     stat('', 'RANKED CANDIDATES', S.ranked, 'pure pre-token, derivative-screened') +
     stat('amber', 'WATCHLIST COVERED', S.watchlist_covered + ' / ' + S.watchlist, 'the floor, fully covered') +
-    stat('ice', 'AGGREGATE IMPLIED', money(S.aggregate_implied_usd), 'the ranked board\u2019s total claim');
+    stat('ice', 'AGGREGATE IMPLIED', money(S.aggregate_implied_usd), 'the ranked board\u2019s total claim') +
+    stat('green', 'LAUNCH-ODDS AUC', M.odds.auc.toFixed(3), 'held-out \u00d72: ' + v0.auc.toFixed(3) + ' / ' + v1.auc.toFixed(3)) +
+    stat('green', 'BRIER vs BASE', M.odds.brier.toFixed(3), 'base-rate Brier ' + M.odds.base_brier.toFixed(3) + ' \u00b7 held-out \u00d72');
   function stat(cls, label, value, sub) {
     return '<div class="stat ' + cls + '"><small>' + label + '</small><b>' + value + '</b><em>' + sub + '</em></div>';
   }
@@ -71,15 +72,9 @@
   var farmRank = {};
   byNet.forEach(function (r, i) { farmRank[r.slug] = i + 1; });
   var positive = rows.filter(function (r) { return r.farm.net_ev_usd > 0; }).length;
-  var nextUp = byNet[positive];
-  var breakeven = nextUp
-    ? ' Next in line, ' + esc(nextUp.name) + ', turns positive if the community pool is \u2265' +
-      (5 * (nextUp.farm.gross_ev_usd - nextUp.farm.net_ev_usd) / nextUp.farm.gross_ev_usd).toFixed(1) +
-      '% instead of the 5% scenario (same math, labeled sensitivity).'
-    : '';
   $('hero').innerHTML =
-    '<div class="panel edges"><h2>BEST FARM EDGES <span>ranked by net $/hour \u2014 the actionable shortlist</span></h2>' +
-    byNet.slice(0, 5).map(function (r, i) {
+    '<div class="panel edges"><h2>BEST FARM EDGES <span>all ' + positive + ' positive-EV farms, by net $/hour</span></h2>' +
+    byNet.slice(0, positive).map(function (r, i) {
       var f = r.farm;
       return '<div class="edge" data-slug="' + esc(r.slug) + '">' +
         '<span class="erank">' + (i + 1) + '</span>' +
@@ -91,10 +86,10 @@
         '<span class="ehour ' + (f.net_per_hour_usd >= 0 ? 'up' : 'down') + '">' + money2(f.net_per_hour_usd) + '<small>/HOUR</small></span>' +
         '<span class="verdict ' + VCLASS[r.verdict] + '">' + r.verdict + '</span></div>';
     }).join('') +
-    '<p class="panel-note"><b>' + positive + ' of ' + rows.length + ' farms clear positive net EV</b> at retail size under the 5% community-pool scenario \u2014 ' +
-    'finding them, and pricing the other ' + (rows.length - positive) + ' honestly, is the radar\u2019s job.' + breakeven + '</p></div>' +
-    '<div class="panel cands"><h2>TOP LAUNCH CANDIDATES <span>implied value \u00d7 launch odds = expected value</span></h2>' +
-    byEv.slice(0, 5).map(function (r, i) {
+    '<p class="panel-note"><b>' + positive + ' of ' + rows.length + ' clear positive net EV</b> at retail size (5% pool); the other ' +
+    (rows.length - positive) + ' are priced below, not hidden.</p></div>' +
+    '<div class="panel cands"><h2>TOP EXPECTED VALUE <span>implied value \u00d7 launch odds</span></h2>' +
+    byEv.slice(0, 4).map(function (r, i) {
       return '<div class="edge" data-slug="' + esc(r.slug) + '">' +
         '<span class="erank">' + (i + 1) + '</span>' +
         '<span class="ename"><b>' + esc(r.name) + '</b>' + (r.watchlist ? '<span class="wl">\u2605 WL</span>' : '') +
@@ -103,8 +98,7 @@
         '<span class="enet"><small>IMPLIED</small>' + money(r.implied_value_usd) + '</span>' +
         '<span class="ehour ev">' + money(r.launch_odds * r.implied_value_usd) + '<small>EXPECTED</small></span></div>';
     }).join('') +
-    '<p class="panel-note">Expected value ranks <b>where a launch would matter most</b>. Farm verdicts price retail-size farming separately \u2014 ' +
-    'a giant TVL dilutes your pro-rata share, so the biggest candidates are rarely the best farms. Both answers, side by side.</p></div>';
+    '<p class="panel-note">Expected value ranks <b>where a launch would matter most</b>, priced separately from farm share.</p></div>';
   $('hero').addEventListener('click', function (e) {
     var el = e.target.closest('[data-slug]');
     if (el) openDetail(el.getAttribute('data-slug'));
@@ -116,10 +110,9 @@
     cell('SIZE CURVE \u2014 HUBER FIT ON ' + S.priced_peers + ' PRICED PEERS',
       esc(M.formula.split(', Huber')[0]),
       'held-out log-RMSE ' + M.size_curve.mean_log_rmse.toFixed(3) + ' over 2 splits') +
-    cell('LAUNCH ODDS \u2014 CALIBRATED BLEND, 35 SNAPSHOT FEATURES',
-      'AUC ' + M.odds.auc.toFixed(3) + ' \u00b7 BRIER ' + M.odds.brier.toFixed(3) + ' \u00b7 HELD-OUT \u00d72',
-      'splits ' + v0.auc.toFixed(3) + '/' + v0.brier.toFixed(3) + ' and ' + v1.auc.toFixed(3) + '/' + v1.brier.toFixed(3) +
-      ' \u00b7 base-rate Brier ' + M.odds.base_brier.toFixed(3)) +
+    cell('LAUNCH ODDS \u2014 CALIBRATED BLEND, 35 FEATURES, HELD-OUT \u00d72',
+      'AUC ' + v0.auc.toFixed(3) + ' / ' + v1.auc.toFixed(3) + ' \u00b7 BRIER ' + v0.brier.toFixed(3) + ' / ' + v1.brier.toFixed(3),
+      'logistic + Gaussian discriminant, Platt-calibrated \u00b7 base-rate Brier ' + M.odds.base_brier.toFixed(3)) +
     cell('FULL ACCOUNTING',
       S.accounted + ' = ' + S.ranked + ' RANKED + ' + S.not_launch + ' NOT-A-LAUNCH + ' + S.token_recorded + ' TOKEN-RECORDED',
       'watchlist ' + S.watchlist_covered + '/' + S.watchlist + ' on the board') +
@@ -250,8 +243,10 @@
       '<button class="close" id="d-close">CLOSE ✕</button>' +
       '<h2>' + esc(r.name) + '</h2>' +
       '<span class="slug">' + esc(r.slug) + (r.watchlist ? ' · ★ on the snapshot watchlist' : '') + '</span>' +
-      '<div class="dhead"><span class="big-implied"><small>IMPLIED LAUNCH VALUE \u00b7 BOARD RANK #' + r.rank + ' \u00b7 FARM RANK #' + farmRank[r.slug] + ' BY NET $/HOUR</small>' +
+      '<div class="dhead"><span class="big-implied"><small>IMPLIED LAUNCH VALUE \u00b7 BOARD RANK #' + r.rank + ' \u00b7 FARM RANK #' + farmRank[r.slug] + '</small>' +
         money(r.implied_value_usd) + '</span>' +
+        '<span class="big-expected"><small>EXPECTED VALUE \u00b7 NET / HOUR</small>' +
+        money(r.launch_odds * r.implied_value_usd) + ' \u00b7 ' + money2(f.net_per_hour_usd) + '</span>' +
         '<span class="verdict ' + VCLASS[r.verdict] + '">' + r.verdict + '</span></div>' +
       '<div class="metrics">' +
         metric('TVL', money(r.tvl_usd)) +
@@ -303,11 +298,13 @@
   var params = new URLSearchParams(window.location.search);
   render();
   if (params.get('shot') === 'filtered') {
-    state.tier = 'positive';
-    state.sort = 'nethour';
-    $('f-sort').value = 'nethour';
+    // Watchlist filter sorted by expected value: a full board of named candidates,
+    // distinct from the cover (v4's positive-EV shot repeated the hero and hid the board).
+    state.tier = 'watchlist';
+    state.sort = 'ev';
+    $('f-sort').value = 'ev';
     Array.prototype.forEach.call($('chips').children, function (c) {
-      c.classList.toggle('on', c.getAttribute('data-tier') === 'positive');
+      c.classList.toggle('on', c.getAttribute('data-tier') === 'watchlist');
     });
     render();
   } else if (params.get('shot') === 'detail') {

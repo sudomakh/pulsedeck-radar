@@ -18,7 +18,7 @@
 | Farms clearing positive net EV | **4 of 198** at retail size — best: marginfi Lending, +$0.18/hour net |
 | Size-curve held-out log-RMSE | 0.914 over 2 splits (128 priced peers) |
 
-The dashboard cover leads with the actionable answer: a **Best Farm Edges** panel (top 5 by net $/hour, with deploy capital, duration, net EV and verdict) beside **Top Launch Candidates** (implied value × launch odds = expected value; best: USDD, $34.9M expected). The two rankings differ on purpose — a giant TVL dilutes a retail farmer's pro-rata share, so the biggest candidates are rarely the best farms. The other 194 farms are priced honestly as negative EV under the stated scenario; the next candidate (Lulo) turns positive only if the community pool is ≥5.2% instead of the 5% scenario — labeled sensitivity, same math.
+The dashboard cover is board-first: headline evidence (758/758 accounted, AUC 0.777, Brier 0.191 against a 0.248 base rate), a compact answer strip — **Best Farm Edges** (all 4 positive-EV farms by net $/hour, with deploy capital, duration, net EV and verdict) beside **Top Expected Value** (implied value × launch odds; best: USDD, $34.9M expected) — a proof strip with the size curve and full accounting, then the ranked board itself. The two rankings differ on purpose — a giant TVL dilutes a retail farmer's pro-rata share, so the biggest candidates are rarely the best farms. The other 194 farms are priced honestly as negative EV under the stated scenario; the next candidate (Lulo) turns positive only if the community pool is ≥5.2% instead of the 5% scenario — labeled sensitivity, same math.
 
 ## The model
 
@@ -39,7 +39,7 @@ Models are **fitted from the snapshot and validated on held-out data** — no ha
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot.json
 ```
 
-Open `out/dashboard/index.html` in any browser — it renders fully offline. The three screenshots under `screenshots/` (the cover with its evidence band, best-edges panel and proof strip; the best farm's detail view; the positive-EV filter) are staged deterministically from the same data with `node tools/capture.mjs`; two runs of the program write byte-identical outputs.
+Open `out/dashboard/index.html` in any browser — it renders fully offline. The three screenshots under `screenshots/` (the board-first cover with its answer strip and proof strip; the best farm's detail view; the watchlist-40 filter sorted by expected value) are staged deterministically from the same data with `node tools/capture.mjs`; two runs of the program write byte-identical outputs.
 
 ## Honesty note
 
